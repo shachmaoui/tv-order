@@ -93,6 +93,16 @@
     direction:ltr;unicode-bidi:isolate}
   footer{margin-top:22px;text-align:center;color:#6F8579;font-size:12px;line-height:1.6}
   footer p{margin:4px 0}
+
+  .trial form{display:grid;gap:10px;margin-top:10px}
+  .trial label{font-size:12px;font-weight:800;color:var(--muted)}
+  .trial input,.trial select{width:100%;background:var(--card-2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:15px}
+  .trial input:focus,.trial select:focus{outline:1px solid var(--green)}
+  .trial button{width:100%;background:var(--green);color:#052012;border:0;border-radius:14px;padding:15px;font-weight:900;font-size:16px;cursor:pointer}
+  .trial-status{min-height:20px;font-size:13px;font-weight:700;color:var(--muted);margin-top:2px}
+  .trial-status.ok{color:var(--green)}
+  .trial-status.bad{color:var(--red)}
+  html[dir="rtl"] .trial input,html[dir="rtl"] .trial select{text-align:right}
 </style>
 </head>
 <body>
@@ -140,6 +150,18 @@
     </div>
   </section>
 
+  <section class="trial" id="trialFormBox">
+    <h2>Demande d'essai</h2>
+    <form id="trialForm" novalidate>
+      <div><label for="trialName">Nom</label><input id="trialName" name="trialName" autocomplete="name" maxlength="60"></div>
+      <div><label for="trialPhone">Téléphone (WhatsApp)</label><input id="trialPhone" name="trialPhone" type="tel" inputmode="tel" dir="ltr" maxlength="20" placeholder="06 12 34 56 78"></div>
+      <div><label for="trialDevice">Appareil</label><select id="trialDevice" name="trialDevice"><option value="Smart TV">Smart TV</option><option value="Box Android">Box Android</option><option value="Téléphone">Téléphone</option><option value="PC / Mac">PC / Mac</option><option value="Tablette">Tablette</option></select></div>
+      <div><label for="trialPackage">Formule</label><select id="trialPackage" name="trialPackage"><option value="Essai 24 h">Essai 24 h</option><option value="Abonnement 12 mois (39 €)">Abonnement 12 mois (39 €)</option></select></div>
+      <button type="submit">Envoyer la demande</button>
+      <div id="trialStatus" class="trial-status" role="status"></div>
+    </form>
+  </section>
+
   <section class="cta">
     <a class="wa" href="https://wa.me/212724484535?text=Bonjour%2C%20je%20voudrais%20m%27abonner%20%C3%A0%20l%27abonnement%20TV%2012%20mois.%20Comment%20on%20commence%20%3F" rel="noopener">
       <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="#062418" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.46 1.32 4.96L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.8 14.06c-.24.68-1.4 1.3-1.94 1.35-.54.05-1.05.24-3.53-.73-2.99-1.18-4.88-4.25-5.03-4.45-.15-.2-1.2-1.6-1.2-3.05 0-1.45.76-2.16 1.03-2.46.27-.3.59-.37.78-.37.19 0 .39 0 .56.01.18.01.42-.07.65.5.24.58.81 2 .88 2.14.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.39-.44.52-.15.15-.3.31-.13.61.17.3.76 1.25 1.63 2.03 1.12 1 2.06 1.31 2.36 1.46.3.15.47.13.65-.08.17-.2.73-.85.93-1.14.2-.3.39-.24.66-.15.27.1 1.69.8 1.98.94.29.15.48.22.55.34.07.12.07.7-.17 1.38z"/></svg>
@@ -153,5 +175,39 @@
   </footer>
 
 </main>
+<script>
+(function () {
+  // Set TRIAL_FORM_ENDPOINT to the Apps Script Web App URL (/exec) after pasting apps-script-trial-form.gs
+  // into the Sheet's script and redeploying. Empty = WhatsApp fallback.
+  var TRIAL_FORM_ENDPOINT = '';
+  var LANG = "fr";
+  var WA = '212724484535';
+  var TXT = {"heading": "Demande d'essai", "name": "Nom", "phone": "Téléphone (WhatsApp)", "device": "Appareil", "pkg": "Formule", "btn": "Envoyer la demande", "devices": ["Smart TV", "Box Android", "Téléphone", "PC / Mac", "Tablette"], "packages": ["Essai 24 h", "Abonnement 12 mois (39 €)"], "need_name": "Entrez votre nom", "need_phone": "Entrez un numéro WhatsApp valide", "sending": "Envoi...", "ok": "Demande reçue. Nous vous écrivons sur WhatsApp.", "fallback": "Ouverture de WhatsApp pour terminer la demande...", "wa": "Bonjour, je veux un essai 24 h. Nom : {name} · Appareil : {device} · Formule : {pkg}", "ph_ph": "06 12 34 56 78"};
+  var form = document.getElementById('trialForm');
+  if (!form) return;
+  var status = document.getElementById('trialStatus');
+  function setStatus(text, cls) { status.textContent = text; status.className = 'trial-status' + (cls ? ' ' + cls : ''); }
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = String(form.trialName.value || '').trim().slice(0, 60);
+    var phone = String(form.trialPhone.value || '').replace(/[^0-9]/g, '').slice(0, 17);
+    var device = String(form.trialDevice.value || '');
+    var pkg = String(form.trialPackage.value || '');
+    if (name.length < 2) { setStatus(TXT.need_name, 'bad'); return; }
+    if (phone.length < 8 || phone.length > 15) { setStatus(TXT.need_phone, 'bad'); return; }
+    var payload = { op: 'trialForm', lang: LANG, name: name, phone: phone, device: device, package: pkg, page: location.pathname, at: new Date().toISOString() };
+    function waFallback() {
+      var msg = TXT.wa.replace('{name}', name).replace('{device}', device).replace('{pkg}', pkg);
+      setStatus(TXT.fallback, '');
+      window.open('https://wa.me/' + WA + '?text=' + encodeURIComponent(msg), '_blank');
+    }
+    if (!TRIAL_FORM_ENDPOINT) { waFallback(); return; }
+    setStatus(TXT.sending, '');
+    fetch(TRIAL_FORM_ENDPOINT, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
+      .then(function () { setStatus(TXT.ok, 'ok'); form.reset(); })
+      .catch(function () { waFallback(); });
+  });
+})();
+</script>
 </body>
 </html>
